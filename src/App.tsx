@@ -10,33 +10,49 @@ import Dashboard from './components/Dashboard';
 import RentalManagement from './components/RentalManagement';
 import SiteExpenseManagement from './components/SiteExpenseManagement';
 import Reports from './components/Reports';
+import PinLock from './components/PinLock';
 import { RentalRecord, SiteExpenseRecord } from './types';
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return sessionStorage.getItem('is_auth') === 'true';
+  });
   const [activeTab, setActiveTab] = useState('dashboard');
   const [rentals, setRentals] = useState<RentalRecord[]>([]);
   const [expenses, setExpenses] = useState<SiteExpenseRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    fetchData();
+    if (isAuthenticated) {
+      fetchData();
 
-    // Initialize Socket.io
-    const socket = io();
-    
-    socket.on('connect', () => {
-      console.log('Connected to real-time server');
-    });
+      // Initialize Socket.io
+      const socket = io();
+      
+      socket.on('connect', () => {
+        console.log('Connected to real-time server');
+      });
 
-    socket.on('data_update', (data) => {
-      console.log('Real-time update received:', data);
-      refreshData();
-    });
+      socket.on('data_update', (data) => {
+        console.log('Real-time update received:', data);
+        refreshData();
+      });
 
-    return () => {
-      socket.disconnect();
-    };
-  }, []);
+      return () => {
+        socket.disconnect();
+      };
+    }
+  }, [isAuthenticated]);
+
+  const handleLoginSuccess = () => {
+    setIsAuthenticated(true);
+    sessionStorage.setItem('is_auth', 'true');
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    sessionStorage.removeItem('is_auth');
+  };
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -126,6 +142,10 @@ export default function App() {
     }
   };
 
+  if (!isAuthenticated) {
+    return <PinLock onSuccess={handleLoginSuccess} />;
+  }
+
   if (isLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-slate-50">
@@ -136,7 +156,7 @@ export default function App() {
   }
 
   return (
-    <Layout activeTab={activeTab} setActiveTab={setActiveTab}>
+    <Layout activeTab={activeTab} setActiveTab={setActiveTab} onLogout={handleLogout}>
       {activeTab === 'dashboard' && <Dashboard rentals={rentals} expenses={expenses} />}
       {activeTab === 'rentals' && (
         <RentalManagement 
